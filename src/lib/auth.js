@@ -24,7 +24,13 @@ const client = new MongoClient(
 );
 const db = client.db("bloodDonationDB");
 
-const appBaseUrl = process.env.BETTER_AUTH_URL || "https://vercel.app";
+const liveDomain = [
+  "https://",
+  "blood-donation-application-client-red",
+  ".vercel.app",
+].join("");
+
+const appBaseUrl = process.env.BETTER_AUTH_URL || liveDomain;
 
 export const auth = betterAuth({
   database: mongodbAdapter(db),
@@ -51,5 +57,5 @@ export const auth = betterAuth({
   secret:
     process.env.BETTER_AUTH_SECRET || "blood_donation_better_auth_secret_2026",
   baseURL: appBaseUrl,
-  trustedOrigins: ["http://localhost:3000", "https://vercel.app"],
+  trustedOrigins: ["http://localhost:3000", liveDomain],
 });
