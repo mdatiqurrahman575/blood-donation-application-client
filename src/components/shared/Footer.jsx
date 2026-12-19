@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import Link from 'next/link';
 import { Droplet, Phone, Mail, MapPin } from 'lucide-react';
@@ -100,7 +102,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-10 border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} PulseDrop Blood Donation Foundation. All rights reserved.</p>
+          <p>© 2026 PulseDrop Blood Donation Foundation. All rights reserved.</p>
           <p className="mt-2 sm:mt-0">Built with care to save lives across Bangladesh.</p>
         </div>
       </div>

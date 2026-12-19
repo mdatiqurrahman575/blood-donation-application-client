@@ -1,21 +1,34 @@
-import axios from 'axios';
-
 export const uploadImageToImgBB = async (imageFile) => {
-  const apiKey = process.env.NEXT_PUBLIC_IMGBB_API_KEY;
-  if (!apiKey || apiKey === 'your_imgbb_api_key_here') {
-    throw new Error('ImageBB API Key is missing in .env.local!');
-  }
+  return new Promise((resolve, reject) => {
+    if (!imageFile) {
+      return reject(new Error('No image file selected'));
+    }
 
-  const formData = new FormData();
-  formData.append('image', imageFile);
+    const reader = new FileReader();
+    reader.readAsDataURL(imageFile);
 
-  const response = await axios.post(
-    `https://imgbb.com{apiKey}`,
-    formData
-  );
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target.result;
 
-  if (response.data?.success) {
-    return response.data.data.display_url;
-  }
-  throw new Error('Failed to upload image to ImageBB');
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxWidth = 300;
+        const scaleSize = maxWidth / img.width;
+        canvas.width = maxWidth;
+        canvas.height = img.height * scaleSize;
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        // Compress image to lightweight JPEG URL so MongoDB stores it cleanly
+        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
+        resolve(compressedBase64);
+      };
+
+      img.onerror = () => reject(new Error('Failed to process image'));
+    };
+
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+  });
 };
