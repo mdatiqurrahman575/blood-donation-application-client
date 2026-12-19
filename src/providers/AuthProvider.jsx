@@ -1,8 +1,101 @@
-'use client';
+// 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { useSession, signOut } from '@/lib/auth-client';
-import axiosInstance from '@/lib/axios';
+// import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+// import { useSession, signOut } from '@/lib/auth-client';
+// import axiosInstance from '@/lib/axios';
+
+// const AuthContext = createContext(null);
+
+// export const AuthProvider = ({ children }) => {
+//   const { data: session, isPending: isSessionPending } = useSession();
+//   const [dbUser, setDbUser] = useState(null);
+//   const [authLoading, setAuthLoading] = useState(true);
+
+//   const syncUserWithBackend = useCallback(async (email) => {
+//     try {
+//       setAuthLoading(true);
+//       // 1. Get JWT Token from Express Server
+//       const jwtRes = await axiosInstance.post('/auth/jwt', { email });
+//       if (jwtRes.data?.token) {
+//         localStorage.setItem('blood_access_token', jwtRes.data.token);
+//       }
+
+//       // 2. Fetch Full User Profile (role, status, bloodGroup, address) from MongoDB
+//       const userRes = await axiosInstance.get(`/users/${email}`);
+//       if (userRes.data?.success) {
+//         setDbUser(userRes.data.data);
+//       }
+//     } catch (error) {
+//       console.error('Failed to sync user with backend:', error);
+//     } finally {
+//       setAuthLoading(false);
+//     }
+//   }, []);
+
+//   useEffect(() => {
+//     if (isSessionPending) {
+//       setAuthLoading(true);
+//       return;
+//     }
+
+//     if (session?.user?.email) {
+//       syncUserWithBackend(session.user.email);
+//     } else {
+//       localStorage.removeItem('blood_access_token');
+//       setDbUser(null);
+//       setAuthLoading(false);
+//     }
+//   }, [session, isSessionPending, syncUserWithBackend]);
+
+//   const logoutUser = async () => {
+//     try {
+//       await axiosInstance.post('/auth/logout');
+//       localStorage.removeItem('blood_access_token');
+//       setDbUser(null);
+//       await signOut();
+//     } catch (error) {
+//       console.error('Logout failed:', error);
+//     }
+//   };
+
+//   const refreshProfile = async () => {
+//     if (session?.user?.email) {
+//       await syncUserWithBackend(session.user.email);
+//     }
+//   };
+
+//   const authInfo = {
+//     sessionUser: session?.user || null,
+//     user: dbUser,
+//     role: dbUser?.role || 'donor',
+//     status: dbUser?.status || 'active',
+//     loading: isSessionPending || authLoading,
+//     logoutUser,
+//     refreshProfile,
+//   };
+
+//   return <AuthContext.Provider value={authInfo}>{children}</AuthContext.Provider>;
+// };
+
+// export const useAuth = () => {
+//   const context = useContext(AuthContext);
+//   if (!context) {
+//     throw new Error('useAuth must be used within an AuthProvider');
+//   }
+//   return context;
+// };
+
+"use client";
+
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import { useSession, signOut } from "@/lib/auth-client";
+import axiosInstance from "@/lib/axios";
 
 const AuthContext = createContext(null);
 
@@ -11,22 +104,48 @@ export const AuthProvider = ({ children }) => {
   const [dbUser, setDbUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  const syncUserWithBackend = useCallback(async (email) => {
+  const syncUserWithBackend = useCallback(async (sessionUserObj) => {
+    const email = sessionUserObj?.email;
+    if (!email) return;
+
     try {
       setAuthLoading(true);
-      // 1. Get JWT Token from Express Server
-      const jwtRes = await axiosInstance.post('/auth/jwt', { email });
-      if (jwtRes.data?.token) {
-        localStorage.setItem('blood_access_token', jwtRes.data.token);
+
+      // 1. Check if user exists in MongoDB; if not (e.g. Google/GitHub login), auto-register as donor
+      try {
+        const userRes = await axiosInstance.get(`/users/${email}`);
+        if (userRes.data?.success && userRes.data?.data) {
+          setDbUser(userRes.data.data);
+        } else {
+          throw new Error("User not found");
+        }
+      } catch {
+        const encodedName = encodeURIComponent(sessionUserObj.name || "Donor");
+        const fallbackAvatar = `https://ui-avatars.com{encodedName}&background=e11d48&color=fff&size=256`;
+
+        const createRes = await axiosInstance.post("/users", {
+          name: sessionUserObj.name || email.split("@")[0],
+          email,
+          avatar: sessionUserObj.image || fallbackAvatar,
+          bloodGroup: "O+",
+          district: "Dhaka",
+          upazila: "Dhanmondi",
+          role: "donor",
+          status: "active",
+        });
+
+        if (createRes.data?.success) {
+          setDbUser(createRes.data.data);
+        }
       }
 
-      // 2. Fetch Full User Profile (role, status, bloodGroup, address) from MongoDB
-      const userRes = await axiosInstance.get(`/users/${email}`);
-      if (userRes.data?.success) {
-        setDbUser(userRes.data.data);
+      // 2. Get JWT Token from Express Server
+      const jwtRes = await axiosInstance.post("/auth/jwt", { email });
+      if (jwtRes.data?.token) {
+        localStorage.setItem("blood_access_token", jwtRes.data.token);
       }
     } catch (error) {
-      console.error('Failed to sync user with backend:', error);
+      console.error("Failed to sync user with backend:", error);
     } finally {
       setAuthLoading(false);
     }
@@ -39,9 +158,9 @@ export const AuthProvider = ({ children }) => {
     }
 
     if (session?.user?.email) {
-      syncUserWithBackend(session.user.email);
+      syncUserWithBackend(session.user);
     } else {
-      localStorage.removeItem('blood_access_token');
+      localStorage.removeItem("blood_access_token");
       setDbUser(null);
       setAuthLoading(false);
     }
@@ -49,38 +168,40 @@ export const AuthProvider = ({ children }) => {
 
   const logoutUser = async () => {
     try {
-      await axiosInstance.post('/auth/logout');
-      localStorage.removeItem('blood_access_token');
+      await axiosInstance.post("/auth/logout");
+      localStorage.removeItem("blood_access_token");
       setDbUser(null);
       await signOut();
     } catch (error) {
-      console.error('Logout failed:', error);
+      console.error("Logout failed:", error);
     }
   };
 
   const refreshProfile = async () => {
     if (session?.user?.email) {
-      await syncUserWithBackend(session.user.email);
+      await syncUserWithBackend(session.user);
     }
   };
 
   const authInfo = {
     sessionUser: session?.user || null,
     user: dbUser,
-    role: dbUser?.role || 'donor',
-    status: dbUser?.status || 'active',
+    role: dbUser?.role || "donor",
+    status: dbUser?.status || "active",
     loading: isSessionPending || authLoading,
     logoutUser,
     refreshProfile,
   };
 
-  return <AuthContext.Provider value={authInfo}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={authInfo}>{children}</AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 };
