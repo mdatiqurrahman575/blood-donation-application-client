@@ -181,15 +181,17 @@ export default function LoginPage() {
 
   const handleSocialLogin = async (provider) => {
     try {
-      await signIn.social({
+      const { error } = await signIn.social({
         provider,
         callbackURL: "/dashboard",
       });
+      if (error) {
+        toast.error(error.message || `Failed to sign in with ${provider}`);
+      }
     } catch (error) {
-      toast.error(`Failed to sign in with ${provider}`);
+      toast.error(error?.message || `Failed to sign in with ${provider}`);
     }
   };
-
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gradient-to-br from-rose-50 via-white to-slate-50 px-4 py-12">
       <Card className="w-full max-w-md border-rose-100 shadow-xl shadow-rose-100/40">
@@ -266,10 +268,10 @@ export default function LoginPage() {
           {/* Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-slate-200" />
+              <span className="w-full border-t border-slate-200 dark:border-slate-700" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white px-2.5 text-slate-500">
+              <span className="bg-white dark:bg-slate-900 px-2.5 text-slate-500">
                 Or continue with
               </span>
             </div>
