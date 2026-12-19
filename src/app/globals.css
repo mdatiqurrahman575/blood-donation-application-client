@@ -137,8 +137,7 @@ html.dark body {
 
 html.dark section,
 html.dark main {
-  background-color: #020617 !important;
-  background-image: none !important;
+  background-color: #020617;
   border-color: #1e293b !important;
 }
 
