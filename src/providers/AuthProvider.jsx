@@ -125,6 +125,17 @@ export const AuthProvider = ({ children }) => {
     try {
       setAuthLoading(true);
 
+      // Step 1: Get & save JWT token FIRST so all subsequent API calls are authorized
+      try {
+        const jwtRes = await axiosInstance.post("/auth/jwt", { email });
+        if (jwtRes.data?.token) {
+          localStorage.setItem("blood_access_token", jwtRes.data.token);
+        }
+      } catch (jwtErr) {
+        console.error("JWT fetch warning:", jwtErr);
+      }
+
+      // Step 2: Fetch user profile from MongoDB (or auto-create if new social user)
       try {
         const userRes = await axiosInstance.get(`/users/${email}`);
         if (userRes.data?.success && userRes.data?.data) {
@@ -143,15 +154,6 @@ export const AuthProvider = ({ children }) => {
         } catch {
           setDbUser(fallbackProfile);
         }
-      }
-
-      try {
-        const jwtRes = await axiosInstance.post("/auth/jwt", { email });
-        if (jwtRes.data?.token) {
-          localStorage.setItem("blood_access_token", jwtRes.data.token);
-        }
-      } catch (jwtErr) {
-        console.error("JWT fetch warning:", jwtErr);
       }
     } finally {
       setAuthLoading(false);
