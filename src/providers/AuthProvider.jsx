@@ -106,46 +106,53 @@ export const AuthProvider = ({ children }) => {
 
   const syncUserWithBackend = useCallback(async (sessionUserObj) => {
     const email = sessionUserObj?.email;
-    if (!email) return;
+    if (!email) {
+      setAuthLoading(false);
+      return;
+    }
+
+    const fallbackProfile = {
+      name: sessionUserObj.name || email.split("@")[0],
+      email,
+      avatar: sessionUserObj.image || "",
+      bloodGroup: "O+",
+      district: "Dhaka",
+      upazila: "Dhanmondi",
+      role: "donor",
+      status: "active",
+    };
 
     try {
       setAuthLoading(true);
 
-      // 1. Check if user exists in MongoDB; if not (e.g. Google/GitHub login), auto-register as donor
       try {
         const userRes = await axiosInstance.get(`/users/${email}`);
         if (userRes.data?.success && userRes.data?.data) {
           setDbUser(userRes.data.data);
         } else {
-          throw new Error("User not found");
+          throw new Error("User not found in DB");
         }
       } catch {
-        const encodedName = encodeURIComponent(sessionUserObj.name || "Donor");
-        const fallbackAvatar = `https://ui-avatars.com{encodedName}&background=e11d48&color=fff&size=256`;
-
-        const createRes = await axiosInstance.post("/users", {
-          name: sessionUserObj.name || email.split("@")[0],
-          email,
-          avatar: sessionUserObj.image || fallbackAvatar,
-          bloodGroup: "O+",
-          district: "Dhaka",
-          upazila: "Dhanmondi",
-          role: "donor",
-          status: "active",
-        });
-
-        if (createRes.data?.success) {
-          setDbUser(createRes.data.data);
+        try {
+          const createRes = await axiosInstance.post("/users", fallbackProfile);
+          if (createRes.data?.success && createRes.data?.data) {
+            setDbUser(createRes.data.data);
+          } else {
+            setDbUser(fallbackProfile);
+          }
+        } catch {
+          setDbUser(fallbackProfile);
         }
       }
 
-      // 2. Get JWT Token from Express Server
-      const jwtRes = await axiosInstance.post("/auth/jwt", { email });
-      if (jwtRes.data?.token) {
-        localStorage.setItem("blood_access_token", jwtRes.data.token);
+      try {
+        const jwtRes = await axiosInstance.post("/auth/jwt", { email });
+        if (jwtRes.data?.token) {
+          localStorage.setItem("blood_access_token", jwtRes.data.token);
+        }
+      } catch (jwtErr) {
+        console.error("JWT fetch warning:", jwtErr);
       }
-    } catch (error) {
-      console.error("Failed to sync user with backend:", error);
     } finally {
       setAuthLoading(false);
     }
@@ -169,11 +176,12 @@ export const AuthProvider = ({ children }) => {
   const logoutUser = async () => {
     try {
       await axiosInstance.post("/auth/logout");
+    } catch (error) {
+      console.error("Logout API warning:", error);
+    } finally {
       localStorage.removeItem("blood_access_token");
       setDbUser(null);
       await signOut();
-    } catch (error) {
-      console.error("Logout failed:", error);
     }
   };
 
@@ -183,11 +191,26 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const activeUser =
+    dbUser ||
+    (session?.user
+      ? {
+          name: session.user.name,
+          email: session.user.email,
+          avatar: session.user.image || "",
+          bloodGroup: "O+",
+          district: "Dhaka",
+          upazila: "Dhanmondi",
+          role: "donor",
+          status: "active",
+        }
+      : null);
+
   const authInfo = {
     sessionUser: session?.user || null,
-    user: dbUser,
-    role: dbUser?.role || "donor",
-    status: dbUser?.status || "active",
+    user: activeUser,
+    role: activeUser?.role || "donor",
+    status: activeUser?.status || "active",
     loading: isSessionPending || authLoading,
     logoutUser,
     refreshProfile,
