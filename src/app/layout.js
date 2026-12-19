@@ -60,7 +60,6 @@ export const metadata = {
   description: "Connect with life-saving blood donors across Bangladesh seamlessly and securely.",
 };
 
-export const dynamic = 'force-dynamic';
 
 
 export default function RootLayout({ children }) {
