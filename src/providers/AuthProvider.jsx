@@ -114,7 +114,7 @@ export const AuthProvider = ({ children }) => {
     const fallbackProfile = {
       name: sessionUserObj.name || email.split("@")[0],
       email,
-      avatar: sessionUserObj.image || "",
+      avatar: sessionUserObj.image || "https://ui-avatars.com",
       bloodGroup: "O+",
       district: "Dhaka",
       upazila: "Dhanmondi",
@@ -125,40 +125,33 @@ export const AuthProvider = ({ children }) => {
     try {
       setAuthLoading(true);
 
-      // Step 1: Get & save JWT token FIRST
-      let token = "";
+      // Step 1: Ensure user exists in MongoDB first (returns existing user if already registered)
       try {
-        const jwtRes = await axiosInstance.post("/auth/jwt", { email });
-        if (jwtRes.data?.token) {
-          token = jwtRes.data.token;
-          localStorage.setItem("blood_access_token", token);
-        }
-      } catch (jwtErr) {
-        console.error("JWT fetch warning:", jwtErr);
+        await axiosInstance.post("/users", fallbackProfile);
+      } catch {
+        // Ignore if user already exists (400/409)
       }
 
-      // Step 2: Fetch full profile (including role: 'admin') with explicit Bearer header
-      try {
-        const userRes = await axiosInstance.get(`/users/${email}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        if (userRes.data?.success && userRes.data?.data) {
-          setDbUser(userRes.data.data);
-        } else {
-          throw new Error("User not found in DB");
-        }
-      } catch {
-        try {
-          const createRes = await axiosInstance.post("/users", fallbackProfile);
-          if (createRes.data?.success && createRes.data?.data) {
-            setDbUser(createRes.data.data);
-          } else {
-            setDbUser(fallbackProfile);
-          }
-        } catch {
-          setDbUser(fallbackProfile);
-        }
+      // Step 2: Now generate JWT token (guaranteed 200 OK because user exists in DB)
+      let token = "";
+      const jwtRes = await axiosInstance.post("/auth/jwt", { email });
+      if (jwtRes.data?.token) {
+        token = jwtRes.data.token;
+        localStorage.setItem("blood_access_token", token);
       }
+
+      // Step 3: Fetch full profile (including admin/volunteer role & status)
+      const userRes = await axiosInstance.get(`/users/${email}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (userRes.data?.success && userRes.data?.data) {
+        setDbUser(userRes.data.data);
+      } else {
+        setDbUser(fallbackProfile);
+      }
+    } catch (error) {
+      console.error("Auth sync error:", error);
+      setDbUser(fallbackProfile);
     } finally {
       setAuthLoading(false);
     }
@@ -183,7 +176,7 @@ export const AuthProvider = ({ children }) => {
     try {
       await axiosInstance.post("/auth/logout");
     } catch (error) {
-      console.error("Logout API warning:", error);
+      console.error("Logout warning:", error);
     } finally {
       localStorage.removeItem("blood_access_token");
       setDbUser(null);
