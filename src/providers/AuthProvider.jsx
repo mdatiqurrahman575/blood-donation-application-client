@@ -125,19 +125,23 @@ export const AuthProvider = ({ children }) => {
     try {
       setAuthLoading(true);
 
-      // Step 1: Get & save JWT token FIRST so all subsequent API calls are authorized
+      // Step 1: Get & save JWT token FIRST
+      let token = "";
       try {
         const jwtRes = await axiosInstance.post("/auth/jwt", { email });
         if (jwtRes.data?.token) {
-          localStorage.setItem("blood_access_token", jwtRes.data.token);
+          token = jwtRes.data.token;
+          localStorage.setItem("blood_access_token", token);
         }
       } catch (jwtErr) {
         console.error("JWT fetch warning:", jwtErr);
       }
 
-      // Step 2: Fetch user profile from MongoDB (or auto-create if new social user)
+      // Step 2: Fetch full profile (including role: 'admin') with explicit Bearer header
       try {
-        const userRes = await axiosInstance.get(`/users/${email}`);
+        const userRes = await axiosInstance.get(`/users/${email}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
         if (userRes.data?.success && userRes.data?.data) {
           setDbUser(userRes.data.data);
         } else {
