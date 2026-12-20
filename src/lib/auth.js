@@ -66,13 +66,6 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: false,
   },
-  account: {
-    accountLinking: {
-      enabled: true,
-      trustedProviders: ["google", "github"],
-      allowDifferentEmails: true,
-    },
-  },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID || "",
