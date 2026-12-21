@@ -1,8 +1,6 @@
-
-
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Droplet, Loader2, Eye, EyeOff, LogIn } from "lucide-react";
@@ -22,12 +20,18 @@ import { toast } from "sonner";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { refreshProfile } = useAuth();
+  const { user, loading, refreshProfile } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace("/");
+    }
+  }, [user, loading, router]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -45,7 +49,8 @@ export default function LoginPage() {
 
       await refreshProfile();
       toast.success("Welcome back! Logged in successfully.");
-      router.push("/dashboard");
+      router.replace("/");
+      router.refresh();
     } catch (error) {
       toast.error(
         error.message || "Login failed! Please check your credentials.",
@@ -59,7 +64,7 @@ export default function LoginPage() {
     try {
       const { error } = await signIn.social({
         provider,
-        callbackURL: "/dashboard",
+        callbackURL: "/",
       });
       if (error) {
         toast.error(error.message || `Failed to sign in with ${provider}`);
