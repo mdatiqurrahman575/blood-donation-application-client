@@ -2,7 +2,7 @@
 
 **PulseDrop** is a modern, responsive full-stack web application built with **Next.js (App Router)** that connects voluntary blood donors with patients and hospitals in urgent need across all 64 districts of Bangladesh.
 
-🌐 **Live Site URL:** `https://vercel.app` *(Update after Vercel deployment)*
+🌐 **Live Site URL:** `https://blood-donation-application-client-red.vercel.app`
 
 ---
 
